@@ -2567,6 +2567,15 @@
       "hide": "Ukryj tagi",
       "none": "Nie zdefiniowano jeszcze tagów. Utwórz je w ustawieniach."
     },
+    "filter": {
+      "button": "Filtruj według tagu",
+      "matchAny": "Dowolny z tagów",
+      "matchAll": "Wszystkie tagi",
+      "showingOne": "Poczta z tagiem",
+      "showingAny": "Poczta z dowolnym z",
+      "showingAll": "Poczta ze wszystkimi z",
+      "clear": "Wyczyść filtr"
+    },
     "settings": {
       "note": "Tagi są przechowywane tylko w MailFlow; nic nie jest zapisywane na Twoich serwerach pocztowych.",
       "name": "Nazwa",

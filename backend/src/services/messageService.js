@@ -50,7 +50,23 @@ function listOrderSql({ sort, dir, starredFirst, threaded }) {
   return keys.join(', ');
 }
 
-export async function listMessages({ userId, accountId, folder = 'INBOX', limit = 50, offset = 0, unreadOnly, threaded, category, sort, dir, starredFirst }) {
+// A tag filter on the list: up to MAX_TAG_FILTER tag ids, kept when the message carries any of them
+// ('any') or every one of them ('all'). parseTagFilter returns null for no filter and throws on a
+// malformed one, so a bad request is refused rather than quietly listing everything.
+export const MAX_TAG_FILTER = 10;
+export const TAG_FILTER_MODES = ['any', 'all'];
+const TAG_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function parseTagFilter(tags, tagMode) {
+  if (tags === undefined || tags === '') return null;
+  if (typeof tags !== 'string') throw new Error('Invalid tags');
+  const ids = [...new Set(tags.split(',').map((id) => id.trim().toLowerCase()))];
+  if (!ids.every((id) => TAG_ID_RE.test(id)) || ids.length > MAX_TAG_FILTER) throw new Error('Invalid tags');
+  if (tagMode !== undefined && !TAG_FILTER_MODES.includes(tagMode)) throw new Error('Invalid tag mode');
+  return { ids, mode: tagMode === 'all' ? 'all' : 'any' };
+}
+
+export async function listMessages({ userId, accountId, folder = 'INBOX', limit = 50, offset = 0, unreadOnly, threaded, category, sort, dir, starredFirst, tagFilter = null }) {
   const accountsResult = await query(
     'SELECT id, include_in_unified_inbox, folder_mappings FROM email_accounts WHERE user_id = $1 AND enabled = true',
     [userId]
@@ -114,6 +130,23 @@ export async function listMessages({ userId, accountId, folder = 'INBOX', limit 
     whereConditions.push(`(m.category IS NULL OR m.category = 'primary')`);
   }
 
+  // A tag belongs to the email (account + Message-ID, tag_email_key in migration 0079), so every row
+  // of a tagged email matches, in any folder and in All Inboxes. Only the user's own tags count. The
+  // primary key of message_tags (account_id, email_key, tag_id) serves the lookup, and one row per tag
+  // means the row count is the number of the requested tags the email carries.
+  if (tagFilter) {
+    const tagRows = `FROM message_tags mt JOIN tag_definitions d ON d.id = mt.tag_id
+      WHERE mt.account_id = m.account_id AND mt.email_key = tag_email_key(m.message_id, m.id)
+        AND d.user_id = $${p++} AND mt.tag_id = ANY($${p++}::uuid[])`;
+    values.push(userId, tagFilter.ids);
+    if (tagFilter.mode === 'all') {
+      whereConditions.push(`(SELECT COUNT(*) ${tagRows}) = $${p++}`);
+      values.push(tagFilter.ids.length);
+    } else {
+      whereConditions.push(`EXISTS (SELECT 1 ${tagRows})`);
+    }
+  }
+
   // #407: hide UID-only placeholder rows whose envelope has not been fetched yet. During a
   // rapid archive/reconcile overlap a UID can be listed before its envelope arrives, rendering
   // as an "Unknown / (no subject)" ghost row. A genuine message always carries at least a
@@ -136,10 +169,10 @@ export async function listMessages({ userId, accountId, folder = 'INBOX', limit 
 
   let total = 0;
   try {
-    if (safeCategory && !isSnoozedView) {
-      // A category tab lists only that category's mail; the folder's counts are of all its mail,
-      // so the list offered pages, or a "Load more", with nothing on them (#611). Counted by
-      // row, as the threaded list is.
+    if ((safeCategory && !isSnoozedView) || tagFilter) {
+      // A category tab, or a tag filter, lists only part of the folder's mail; the folder's counts
+      // are of all its mail, so the list offered pages, or a "Load more", with nothing on them
+      // (#611). Counted by row, as the threaded list is.
       const r = await query(`SELECT COUNT(*)::int AS n FROM messages m WHERE ${where}`, values);
       total = r.rows[0]?.n ?? 0;
     } else if (isSpecificAccount) {

@@ -2544,6 +2544,15 @@
       "hide": "Nascondi i tag",
       "none": "Nessun tag definito. Creane alcuni nelle impostazioni."
     },
+    "filter": {
+      "button": "Filtra per tag",
+      "matchAny": "Uno qualsiasi dei tag",
+      "matchAll": "Tutti i tag",
+      "showingOne": "Posta con il tag",
+      "showingAny": "Posta con uno qualsiasi di",
+      "showingAll": "Posta con tutti i tag",
+      "clear": "Rimuovi filtro"
+    },
     "settings": {
       "note": "I tag sono salvati solo in MailFlow; non viene scritto nulla sui tuoi server di posta.",
       "name": "Nome",

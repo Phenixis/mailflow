@@ -2544,6 +2544,15 @@
       "hide": "Ocultar tags",
       "none": "Nenhuma tag definida ainda. Crie algumas nas configurações."
     },
+    "filter": {
+      "button": "Filtrar por tag",
+      "matchAny": "Qualquer uma das tags",
+      "matchAll": "Todas as tags",
+      "showingOne": "E-mails com a tag",
+      "showingAny": "E-mails com qualquer uma de",
+      "showingAll": "E-mails com todas de",
+      "clear": "Limpar filtro"
+    },
     "settings": {
       "note": "As tags ficam salvas apenas no MailFlow; nada é gravado nos seus servidores de e-mail.",
       "name": "Nome",

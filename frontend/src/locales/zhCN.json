@@ -2544,6 +2544,15 @@
       "hide": "隐藏标签",
       "none": "尚未定义标签。请在设置中创建。"
     },
+    "filter": {
+      "button": "按标签筛选",
+      "matchAny": "任一标签",
+      "matchAll": "全部标签",
+      "showingOne": "显示带有此标签的邮件",
+      "showingAny": "显示带有以下任一标签的邮件",
+      "showingAll": "显示带有以下全部标签的邮件",
+      "clear": "清除筛选"
+    },
     "settings": {
       "note": "标签仅保存在 MailFlow 中，不会写入您的邮件服务器。",
       "name": "名称",

@@ -2544,6 +2544,15 @@
       "hide": "Ocultar etiquetas",
       "none": "Aún no hay etiquetas. Crea algunas en Ajustes."
     },
+    "filter": {
+      "button": "Filtrar por etiqueta",
+      "matchAny": "Cualquiera de las etiquetas",
+      "matchAll": "Todas las etiquetas",
+      "showingOne": "Correo con la etiqueta",
+      "showingAny": "Correo con cualquiera de",
+      "showingAll": "Correo con todas estas",
+      "clear": "Quitar filtro"
+    },
     "settings": {
       "note": "Las etiquetas se guardan solo en MailFlow; no se escribe nada en tus servidores de correo.",
       "name": "Nombre",

@@ -2569,6 +2569,15 @@
       "hide": "Skrýt štítky",
       "none": "Zatím nejsou definovány žádné štítky. Vytvořte je v nastavení."
     },
+    "filter": {
+      "button": "Filtrovat podle štítku",
+      "matchAny": "Kterýkoli ze štítků",
+      "matchAll": "Všechny štítky",
+      "showingOne": "Pošta se štítkem",
+      "showingAny": "Pošta s kterýmkoli z",
+      "showingAll": "Pošta se všemi z",
+      "clear": "Zrušit filtr"
+    },
     "settings": {
       "note": "Štítky se ukládají pouze v MailFlow; na vaše poštovní servery se nic nezapisuje.",
       "name": "Název",

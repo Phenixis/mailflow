@@ -2546,6 +2546,15 @@
       "hide": "Hide tags",
       "none": "No tags defined yet. Create some in Settings."
     },
+    "filter": {
+      "button": "Filter by tag",
+      "matchAny": "Any of the tags",
+      "matchAll": "All of the tags",
+      "showingOne": "Showing mail tagged",
+      "showingAny": "Showing mail with any of",
+      "showingAll": "Showing mail with all of",
+      "clear": "Clear filter"
+    },
     "settings": {
       "note": "Tags are stored in MailFlow only; nothing is written to your mail servers.",
       "name": "Name",

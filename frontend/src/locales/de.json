@@ -2546,6 +2546,15 @@
       "hide": "Tags ausblenden",
       "none": "Noch keine Tags definiert. Erstellen Sie welche in den Einstellungen."
     },
+    "filter": {
+      "button": "Nach Tag filtern",
+      "matchAny": "Mindestens eines der Tags",
+      "matchAll": "Alle Tags",
+      "showingOne": "E-Mails mit dem Tag",
+      "showingAny": "E-Mails mit mindestens einem von",
+      "showingAll": "E-Mails mit allen von",
+      "clear": "Filter aufheben"
+    },
     "settings": {
       "note": "Tags werden nur in MailFlow gespeichert; auf Ihren Mailservern wird nichts geschrieben.",
       "name": "Name",

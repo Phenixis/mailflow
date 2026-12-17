@@ -75,6 +75,8 @@ import {
 import { createUndoableCommit, holdUndoable, releaseUndoable, UNDO_COMMIT_DELAY_MS } from '../utils/undoableAction.js';
 import { resolveConversationSelection, selectListedMessage } from '../utils/conversation.js';
 import { spamFolderPaths, selectionSpamAction } from '../utils/spamFolders.js';
+import { NO_TAG_FILTER, applyTagFilterParams, isTagFiltered, tagFilterKey, withoutDeletedTags } from '../tags/tagFilter.js';
+import { TagFilterBanner, TagFilterMenu, useTagDefinitions } from '../tags/TagFilter.jsx';
 
 // Folder icon for move picker
 function FolderIcon({ specialUse, size = 13 }) {
@@ -277,11 +279,25 @@ function MailboxList() {
 
   const [unreadOnly, setUnreadOnly] = useState(false);
   const [activeCategory, setActiveCategory] = useState('primary');
-  // The category tab and unread filter are this list's own state; the store keys an Undo by them
-  // too, so a message goes back only into the tab it left (#630).
+  // The tag filter is applied by the server, like the unread filter, and stays on across folders
+  // until cleared. A tag deleted meanwhile drops out of it.
+  const [tagFilter, setTagFilter] = useState(NO_TAG_FILTER);
+  const tagDefs = useTagDefinitions();
   useEffect(() => {
-    useStore.setState({ listFilter: `${activeCategory || ''}|${unreadOnly ? 'unread' : 'all'}` });
-  }, [activeCategory, unreadOnly]);
+    if (tagDefs) setTagFilter(f => withoutDeletedTags(f, tagDefs));
+  }, [tagDefs]);
+  const tagFiltered = isTagFiltered(tagFilter);
+  useEffect(() => {
+    if (!tagFiltered) return undefined;
+    const reload = () => window.dispatchEvent(new CustomEvent('mailflow:refresh'));
+    window.addEventListener('mailflow:tags_updated', reload);
+    return () => window.removeEventListener('mailflow:tags_updated', reload);
+  }, [tagFiltered]);
+  // The category tab and the unread and tag filters are this list's own state; the store keys an
+  // Undo by them too, so a message goes back only into the list it left (#630).
+  useEffect(() => {
+    useStore.setState({ listFilter: `${activeCategory || ''}|${unreadOnly ? 'unread' : 'all'}|${tagFilterKey(tagFilter)}` });
+  }, [activeCategory, unreadOnly, tagFilter]);
   const [currentPage, setCurrentPage] = useState(1);
   const currentPageRef = useRef(1);
   const archiveViewKeyRef = useRef(null);
@@ -556,6 +572,7 @@ function MailboxList() {
         scopeListParams(params, selectedAccountId, selectedFolder);
         applyListOrder(params, listOrder);
         if (unreadOnly) params.unreadOnly = 'true';
+        applyTagFilterParams(params, tagFilter);
         if (threadedView) params.threaded = 'true';
         if (selectedFolder === 'INBOX' && (categorizationEnabled || selectedAccount?.categorization_enabled)) params.category = activeCategory;
         const applied = await refreshRequestRef.current.run(
@@ -617,7 +634,7 @@ function MailboxList() {
     };
     run();
     return () => { cancelled = true; };
-  }, [selectedAccountId, selectedFolder, unreadOnly, activeCategory, pageSize, scrollMode, accountsReady, unifiedInboxAccountKey, messagesRefreshToken, threadedView, listOrder, categorizationEnabled, selectedAccount?.categorization_enabled, applyReadGuard, setHasMoreMessages, setLoadingMessages, setMessages, setMessagesOffset, setMessagesTotal, setRoleViewFolders, setFolders]);
+  }, [selectedAccountId, selectedFolder, unreadOnly, tagFilter, activeCategory, pageSize, scrollMode, accountsReady, unifiedInboxAccountKey, messagesRefreshToken, threadedView, listOrder, categorizationEnabled, selectedAccount?.categorization_enabled, applyReadGuard, setHasMoreMessages, setLoadingMessages, setMessages, setMessagesOffset, setMessagesTotal, setRoleViewFolders, setFolders]);
 
   // Load next page (called by scroll or button)
   const loadMore = useCallback(async () => {
@@ -631,6 +648,7 @@ function MailboxList() {
       scopeListParams(params, selectedAccountId, selectedFolder);
       applyListOrder(params, listOrder);
       if (unreadOnly) params.unreadOnly = 'true';
+      applyTagFilterParams(params, tagFilter);
       if (useStore.getState().threadedView) params.threaded = 'true';
       if (selectedFolder === 'INBOX' && (categorizationEnabled || selectedAccount?.categorization_enabled)) params.category = activeCategory;
       const data = await api.getMessages(params);
@@ -644,7 +662,7 @@ function MailboxList() {
       // The new list's own load owns the flag once the list was replaced.
       if (listGenRef.current === gen) setLoadingMessages(false);
     }
-  }, [selectedAccountId, selectedFolder, unreadOnly, activeCategory, pageSize, loadingMessages, hasMoreMessages, listOrder, categorizationEnabled, selectedAccount?.categorization_enabled, applyReadGuard, appendMessages, setHasMoreMessages, setLoadingMessages, setMessagesOffset]);
+  }, [selectedAccountId, selectedFolder, unreadOnly, tagFilter, activeCategory, pageSize, loadingMessages, hasMoreMessages, listOrder, categorizationEnabled, selectedAccount?.categorization_enabled, applyReadGuard, appendMessages, setHasMoreMessages, setLoadingMessages, setMessagesOffset]);
 
   // Listen for background refresh events from WebSocket. If a message was just
   // opened, give its body request a brief head start before reloading the full list.
@@ -664,6 +682,7 @@ function MailboxList() {
         scopeListParams(params, selectedAccountId, selectedFolder);
         applyListOrder(params, listOrder);
         if (unreadOnly) params.unreadOnly = 'true';
+        applyTagFilterParams(params, tagFilter);
         if (state.threadedView) params.threaded = 'true';
         if (selectedFolder === 'INBOX' && (categorizationEnabled || selectedAccount?.categorization_enabled)) params.category = activeCategory;
         const fetchPage = (page) => api.getMessages({ ...params, ...page });
@@ -734,7 +753,7 @@ function MailboxList() {
       window.removeEventListener('mailflow:refresh', handler);
       clearTimeout(deferredRefreshTimerRef.current);
     };
-  }, [selectedAccountId, selectedFolder, unreadOnly, activeCategory, searchQuery, listOrder, categorizationEnabled, selectedAccount?.categorization_enabled, applyReadGuard, setHasMoreMessages, setMessages, setMessagesOffset, setMessagesTotal]);
+  }, [selectedAccountId, selectedFolder, unreadOnly, tagFilter, activeCategory, searchQuery, listOrder, categorizationEnabled, selectedAccount?.categorization_enabled, applyReadGuard, setHasMoreMessages, setMessages, setMessagesOffset, setMessagesTotal]);
 
   // Run the refresh held back while a load was in flight, once that load (and any append it
   // made) has finished.
@@ -880,6 +899,7 @@ function MailboxList() {
       scopeListParams(params, selectedAccountId, selectedFolder);
       applyListOrder(params, listOrder);
       if (unreadOnly) params.unreadOnly = 'true';
+      applyTagFilterParams(params, tagFilter);
       if (threadedView) params.threaded = 'true';
       if (selectedFolder === 'INBOX' && (categorizationEnabled || selectedAccount?.categorization_enabled)) params.category = activeCategory;
       await refreshRequestRef.current.run(
@@ -900,7 +920,7 @@ function MailboxList() {
     } finally {
       setLoadingMessages(false);
     }
-  }, [selectedAccountId, selectedFolder, unreadOnly, activeCategory, pageSize, loadingMessages, threadedView, listOrder, categorizationEnabled, selectedAccount?.categorization_enabled, applyReadGuard, setExpandedThreadId, setHasMoreMessages, setLoadingMessages, setMessages, setMessagesOffset, setMessagesTotal]);
+  }, [selectedAccountId, selectedFolder, unreadOnly, tagFilter, activeCategory, pageSize, loadingMessages, threadedView, listOrder, categorizationEnabled, selectedAccount?.categorization_enabled, applyReadGuard, setExpandedThreadId, setHasMoreMessages, setLoadingMessages, setMessages, setMessagesOffset, setMessagesTotal]);
 
   const handleSync = async () => {
     if (syncing) return;
@@ -3018,7 +3038,7 @@ function MailboxList() {
   const headerCountStale = headerSamples.some(s => !s?.known || s?.stale);
   const headerServerTotal = headerSamples.reduce((sum, s) => sum + (s?.totalCount || 0), 0);
   // A category tab lists one category, whether categorization is on everywhere or for this account.
-  const filteredCount = unreadOnly || (activeCategory && categorizationActive && selectedFolder === 'INBOX');
+  const filteredCount = unreadOnly || isTagFiltered(tagFilter) || (activeCategory && categorizationActive && selectedFolder === 'INBOX');
 
   // Derived bulk-selection values (computed fresh each render, no stale closure risk)
   const selectionMode = selectedIds.size > 0 || selectionModeActive;
@@ -3200,6 +3220,8 @@ function MailboxList() {
           >
             {t('messageList.unread')}
           </button>
+
+          {!searchQuery.trim() && <TagFilterMenu defs={tagDefs} filter={tagFilter} onChange={setTagFilter} compact />}
 
           {/* Sync */}
           <button
@@ -3443,6 +3465,7 @@ function MailboxList() {
                 >
                   {t('messageList.unread')}
                 </button>
+                {!searchQuery.trim() && <TagFilterMenu defs={tagDefs} filter={tagFilter} onChange={setTagFilter} />}
                 {/* Page size */}
                 <select
                   value={pageSize}
@@ -3505,6 +3528,7 @@ function MailboxList() {
             >
               {t('messageList.unread')}
             </button>
+            {!searchQuery.trim() && <TagFilterMenu defs={tagDefs} filter={tagFilter} onChange={setTagFilter} />}
             {/* Two per line rather than one control alone on a third (useHeaderControlsFit) */}
             {/* The break is a line of its own, so it carries the 4px between the two lines (rowGap is 0 then) */}
             {headerFit.secondRowBreak && <span data-row-break="" aria-hidden="true" style={{ flexBasis: '100%', height: 4 }} />}
@@ -3910,6 +3934,8 @@ function MailboxList() {
           )}
         </div>
       )}
+
+      {!searchQuery.trim() && <TagFilterBanner defs={tagDefs} filter={tagFilter} onChange={setTagFilter} />}
 
       {/* Catching up after the app resumed, or failed to (#748). */}
       <ResumeStatus />

@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 vi.mock('./db.js', () => ({ query: vi.fn() }));
 
 const { query } = await import('./db.js');
-import { listMessages } from './messageService.js';
+import { listMessages, parseTagFilter, MAX_TAG_FILTER } from './messageService.js';
 
 beforeEach(() => {
   query.mockClear();
@@ -341,5 +341,66 @@ describe('listMessages — ghost row suppression (#407)', () => {
     // CTE (call 2) and thread-count (call 3) both share `where`, so both exclude ghosts.
     expect(query.mock.calls[2][0]).toContain('NOT (m.message_id IS NULL');
     expect(query.mock.calls[3][0]).toContain('NOT (m.message_id IS NULL');
+  });
+});
+
+describe('parseTagFilter', () => {
+  const T1 = '00000000-0000-4000-8000-0000000000e1';
+  const T2 = '00000000-0000-4000-8000-0000000000e2';
+  const ids = (n) => Array.from({ length: n }, (_, i) => `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`);
+
+  it('is no filter when no tags are given', () => {
+    expect(parseTagFilter(undefined, undefined)).toBeNull();
+    expect(parseTagFilter('', 'all')).toBeNull();
+  });
+
+  it('reads comma-separated tag ids, any of them by default, all of them with tagMode=all', () => {
+    expect(parseTagFilter(T1)).toEqual({ ids: [T1], mode: 'any' });
+    expect(parseTagFilter(`${T1},${T2}`, 'any')).toEqual({ ids: [T1, T2], mode: 'any' });
+    expect(parseTagFilter(`${T1},${T2}`, 'all')).toEqual({ ids: [T1, T2], mode: 'all' });
+  });
+
+  it('counts a repeated id once, so AND does not ask for a tag twice', () => {
+    expect(parseTagFilter(`${T1},${T1.toUpperCase()},${T2}`, 'all')).toEqual({ ids: [T1, T2], mode: 'all' });
+  });
+
+  it('refuses a malformed filter rather than listing everything', () => {
+    expect(() => parseTagFilter(`${T1},x' OR 1=1 --`)).toThrow('Invalid tags');
+    expect(() => parseTagFilter(`${T1},`)).toThrow('Invalid tags');
+    expect(() => parseTagFilter([T1, T2])).toThrow('Invalid tags'); // ?tags=a&tags=b
+    expect(() => parseTagFilter(ids(MAX_TAG_FILTER + 1).join(','))).toThrow('Invalid tags');
+    expect(parseTagFilter(ids(MAX_TAG_FILTER).join(',')).ids).toHaveLength(MAX_TAG_FILTER);
+    expect(() => parseTagFilter(T1, 'and')).toThrow('Invalid tag mode');
+  });
+});
+
+describe('listMessages — tag filter', () => {
+  const T1 = '00000000-0000-4000-8000-0000000000e1';
+  const T2 = '00000000-0000-4000-8000-0000000000e2';
+  const run = (tagFilter) => {
+    query
+      .mockResolvedValueOnce({ rows: [{ id: 'acc-1', include_in_unified_inbox: true }, { id: 'acc-2', include_in_unified_inbox: true }] })
+      .mockResolvedValueOnce({ rows: [{ n: 3 }] })
+      .mockResolvedValueOnce({ rows: [] });
+    return listMessages({ userId: 'user-1', tagFilter });
+  };
+
+  it('counts the matching rows instead of reporting the folders\' counts', async () => {
+    const { total } = await run({ ids: [T1], mode: 'any' });
+    expect(total).toBe(3);
+    expect(query.mock.calls[1][0]).toContain('COUNT(*)::int AS n FROM messages m');
+    expect(query.mock.calls[1][0]).not.toContain('total_count');
+  });
+
+  it('asks for any tag with EXISTS and for every tag by counting them, on the user\'s own tags only', async () => {
+    await run({ ids: [T1, T2], mode: 'any' });
+    expect(query.mock.calls[2][0]).toContain('EXISTS (SELECT 1 FROM message_tags mt');
+    expect(query.mock.calls[2][0]).toContain('d.user_id = $2 AND mt.tag_id = ANY($3::uuid[])');
+    expect(query.mock.calls[2][1].slice(0, 3)).toEqual([['acc-1', 'acc-2'], 'user-1', [T1, T2]]);
+    query.mockClear();
+    await run({ ids: [T1, T2], mode: 'all' });
+    expect(query.mock.calls[2][0]).toContain('(SELECT COUNT(*) FROM message_tags mt');
+    expect(query.mock.calls[2][0]).toContain(') = $4');
+    expect(query.mock.calls[2][1].slice(0, 4)).toEqual([['acc-1', 'acc-2'], 'user-1', [T1, T2], 2]);
   });
 });

@@ -2546,6 +2546,15 @@
       "hide": "태그 숨기기",
       "none": "아직 정의된 태그가 없습니다. 설정에서 만들어 보세요."
     },
+    "filter": {
+      "button": "태그로 필터",
+      "matchAny": "태그 중 하나라도",
+      "matchAll": "모든 태그",
+      "showingOne": "태그가 지정된 메일",
+      "showingAny": "다음 중 하나라도 있는 메일",
+      "showingAll": "다음이 모두 있는 메일",
+      "clear": "필터 지우기"
+    },
     "settings": {
       "note": "태그는 MailFlow에만 저장되며 메일 서버에는 아무것도 기록되지 않습니다.",
       "name": "이름",

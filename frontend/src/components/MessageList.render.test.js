@@ -2246,3 +2246,49 @@ describe('MessageList — stars in a conversation (#903)', () => {
   });
 });
 
+
+// The tag filter is applied by the server: ticking a tag reloads the list with it, in All Inboxes
+// too, and the banner under the header says the list is filtered until it is cleared.
+describe('MessageList — tag filter', () => {
+  const DEFS = [{ id: 'tag-work', name: 'Work', color: '#ef4444' }, { id: 'tag-travel', name: 'Travel', color: '#22c55e' }];
+  const listRequests = () => CALLS.filter(c => c.method === 'GET' && c.path.includes('/mail/messages?'))
+    .map(c => new URL(c.path, 'https://x.invalid').searchParams);
+  const click = async (el) => {
+    assert.ok(el, 'expected the element to click');
+    await React.act(async () => { el.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true })); });
+    await React.act(async () => { await new Promise(r => setTimeout(r, 0)); });
+  };
+  const menuItem = (name) => [...container.querySelectorAll('[role^="menuitem"]')].find(el => el.textContent.trim() === name);
+  const banner = () => container.querySelector('[data-tag-filter-banner]');
+
+  beforeEach(() => { ROUTES = { '/tags/definitions': [200, DEFS] }; });
+  afterEach(() => { ROUTES = {}; });
+
+  test('filters All Inboxes on the server by any or all of the ticked tags, and clears in one click', async () => {
+    CALLS = [];
+    await mount({ rows: [MESSAGE], threadedView: false, accountId: null });
+    await React.act(async () => { await new Promise(r => setTimeout(r, 0)); });
+    assert.equal(listRequests().at(-1).get('tags'), null, 'unfiltered to begin with');
+    assert.equal(banner(), null);
+
+    await click(container.querySelector('button[aria-label="tags.filter.button"]'));
+    await click(menuItem('Work'));
+    let sent = listRequests().at(-1);
+    assert.equal(sent.get('tags'), 'tag-work');
+    assert.equal(sent.get('accountId'), null, 'still All Inboxes');
+    assert.ok(banner(), 'the list says it is filtered');
+
+    await click(menuItem('Travel'));
+    await click(menuItem('tags.filter.matchAll'));
+    sent = listRequests().at(-1);
+    assert.equal(sent.get('tags'), 'tag-work,tag-travel');
+    assert.equal(sent.get('tagMode'), 'all');
+
+    const clear = [...banner().querySelectorAll('button')].find(b => b.textContent.trim() === 'tags.filter.clear');
+    await click(clear);
+    sent = listRequests().at(-1);
+    assert.equal(sent.get('tags'), null);
+    assert.equal(sent.get('tagMode'), null);
+    assert.equal(banner(), null);
+  });
+});

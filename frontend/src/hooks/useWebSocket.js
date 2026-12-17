@@ -401,8 +401,10 @@ export function useWebSocket() {
       }
 
       case 'tags_updated':
-        // A tag was added or removed (in another tab): refetch those rows' tags.
+        // A tag was added or removed (here or in another tab): refetch those rows' tags. A list
+        // filtered by tag reloads too (MessageList), since a message may have joined or left it.
         invalidateTags(Array.isArray(data.messageIds) ? data.messageIds : []);
+        window.dispatchEvent(new CustomEvent('mailflow:tags_updated'));
         break;
       case 'tag_definitions_updated':
         // A tag was created, renamed, recolored or deleted (in another tab).
